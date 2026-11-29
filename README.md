@@ -3,6 +3,10 @@
 Mastery Academy is a structured, AI-assisted English learning platform based on CEFR
 levels A1-C2.
 
+Project assets and software source for the online English Mastery Academy platform.
+The academy is designed to improve English language training through structured
+learning, AI-assisted practice and Microsoft Azure deployment.
+
 Implementation documentation:
 
 - [Solution architecture](./ARCHITECTURE.md)
