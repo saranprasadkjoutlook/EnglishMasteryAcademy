@@ -1,0 +1,731 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum StudentProfileStatus {
+  UNASSESSED
+  ACTIVE
+  INACTIVE
+}
+
+enum CefrCode {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+}
+
+enum PublicationStatus {
+  DRAFT
+  REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EnrolmentStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum CompetencyType {
+  SPEAKING
+  LISTENING
+  READING
+  WRITING
+  GRAMMAR
+  VOCABULARY
+  PRONUNCIATION
+}
+
+enum SubmissionStatus {
+  IN_PROGRESS
+  SUBMITTED
+  SCORED
+  EXPIRED
+}
+
+enum MasteryStatus {
+  DEVELOPING
+  PROFICIENT
+  MASTERED
+}
+
+enum LessonProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum AiSessionStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum SubscriptionStatus {
+  INACTIVE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  DISPUTED
+}
+
+enum MediaVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+enum MediaStatus {
+  PENDING
+  READY
+  REJECTED
+  DELETED
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  READ
+}
+
+enum CertificateStatus {
+  ISSUED
+  REVOKED
+  EXPIRED
+}
+
+model User {
+  id               String         @id @default(uuid()) @db.Uuid
+  identitySubject  String         @unique @map("identity_subject")
+  email            String         @unique
+  displayName      String         @map("display_name")
+  status           AccountStatus  @default(ACTIVE)
+  lastLoginAt      DateTime?      @map("last_login_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+  deletedAt        DateTime?      @map("deleted_at")
+
+  roles            UserRole[]
+  studentProfile   StudentProfile?
+  enrolments       Enrolment[]
+  auditLogs        AuditLog[]     @relation("AuditActor")
+  aiSessions       AiTutorSession[]
+  subscriptions    Subscription[]
+  payments         Payment[]
+  mediaAssets      MediaAsset[]
+  notifications    Notification[]
+  certificates     Certificate[]
+
+  @@index([email, status])
+  @@map("users")
+}
+
+model Role {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String       @unique
+  description String?
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique
+  description String?
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  assignedBy String? @map("assigned_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model StudentProfile {
+  id             String               @id @default(uuid()) @db.Uuid
+  userId         String               @unique @map("user_id") @db.Uuid
+  status         StudentProfileStatus @default(UNASSESSED)
+  dateOfBirth    DateTime?            @map("date_of_birth")
+  preferredName  String?              @map("preferred_name")
+  bio            String?
+  targetCefrId   String?              @map("target_cefr_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetCefr     CefrLevel?           @relation(fields: [targetCefrId], references: [id])
+
+  @@index([targetCefrId])
+  @@map("student_profiles")
+}
+
+model CefrLevel {
+  id          String     @id @default(uuid()) @db.Uuid
+  code        CefrCode   @unique
+  name        String
+  description String?
+  sortOrder   Int        @unique @map("sort_order")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  studentProfiles StudentProfile[]
+  courses         Course[]
+  competencies    Competency[]
+
+  @@map("cefr_levels")
+}
+
+model Programme {
+  id          String            @id @default(uuid()) @db.Uuid
+  slug        String            @unique
+  title       String
+  summary     String?
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  courses     Course[]
+
+  @@map("programmes")
+}
+
+model Course {
+  id          String            @id @default(uuid()) @db.Uuid
+  programmeId String?           @map("programme_id") @db.Uuid
+  cefrLevelId String            @map("cefr_level_id") @db.Uuid
+  slug        String            @unique
+  title       String
+  description String?
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  programme   Programme?        @relation(fields: [programmeId], references: [id])
+  cefrLevel   CefrLevel         @relation(fields: [cefrLevelId], references: [id])
+  enrolments  Enrolment[]
+  modules     Module[]
+  certificates Certificate[]
+
+  @@index([programmeId, cefrLevelId, status])
+  @@map("courses")
+}
+
+model Module {
+  id          String            @id @default(uuid()) @db.Uuid
+  courseId    String            @map("course_id") @db.Uuid
+  title       String
+  description String?
+  sortOrder   Int               @map("sort_order")
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  course      Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons     Lesson[]
+
+  @@unique([courseId, sortOrder])
+  @@map("modules")
+}
+
+model Lesson {
+  id             String            @id @default(uuid()) @db.Uuid
+  moduleId       String            @map("module_id") @db.Uuid
+  title          String
+  description    String?
+  objectives     Json
+  videoAssetId   String?           @map("video_asset_id") @db.Uuid
+  audioAssetId   String?           @map("audio_asset_id") @db.Uuid
+  writtenContent String?           @map("written_content")
+  sortOrder      Int               @map("sort_order")
+  status         PublicationStatus @default(DRAFT)
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  module         Module            @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  activities     Activity[]
+  assessments    Assessment[]
+  progress       LessonProgress[]
+
+  @@unique([moduleId, sortOrder])
+  @@map("lessons")
+}
+
+model Activity {
+  id          String            @id @default(uuid()) @db.Uuid
+  lessonId    String            @map("lesson_id") @db.Uuid
+  title       String
+  instructions String
+  type        String
+  config      Json
+  sortOrder   Int               @map("sort_order")
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  lesson      Lesson            @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, sortOrder])
+  @@map("activities")
+}
+
+model Assessment {
+  id           String            @id @default(uuid()) @db.Uuid
+  lessonId     String            @map("lesson_id") @db.Uuid
+  competencyId String?           @map("competency_id") @db.Uuid
+  title        String
+  instructions String?
+  passingScore Decimal           @default(70) @map("passing_score") @db.Decimal(5, 2)
+  maxAttempts  Int?              @map("max_attempts")
+  status       PublicationStatus @default(DRAFT)
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  lesson       Lesson            @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  competency   Competency?       @relation(fields: [competencyId], references: [id], onDelete: SetNull)
+  questions    Question[]
+  submissions  Submission[]
+
+  @@map("assessments")
+}
+
+model Question {
+  id           String        @id @default(uuid()) @db.Uuid
+  assessmentId String        @map("assessment_id") @db.Uuid
+  prompt       String
+  type         String
+  config       Json
+  points       Decimal       @default(1) @db.Decimal(8, 2)
+  sortOrder    Int           @map("sort_order")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  assessment   Assessment    @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  options      AnswerOption[]
+  answers      AnswerSubmission[]
+
+  @@unique([assessmentId, sortOrder])
+  @@map("questions")
+}
+
+model AnswerOption {
+  id         String   @id @default(uuid()) @db.Uuid
+  questionId String   @map("question_id") @db.Uuid
+  text       String
+  isCorrect  Boolean  @default(false) @map("is_correct")
+  sortOrder  Int      @map("sort_order")
+
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, sortOrder])
+  @@map("answer_options")
+}
+
+model Submission {
+  id           String           @id @default(uuid()) @db.Uuid
+  assessmentId String           @map("assessment_id") @db.Uuid
+  enrolmentId  String           @map("enrolment_id") @db.Uuid
+  attemptNo    Int              @map("attempt_no")
+  status       SubmissionStatus @default(IN_PROGRESS)
+  score        Decimal?         @db.Decimal(5, 2)
+  submittedAt  DateTime?        @map("submitted_at")
+  scoredAt     DateTime?        @map("scored_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  assessment   Assessment       @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  enrolment    Enrolment        @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  answers      AnswerSubmission[]
+
+  @@unique([assessmentId, enrolmentId, attemptNo])
+  @@map("submissions")
+}
+
+model AnswerSubmission {
+  id           String     @id @default(uuid()) @db.Uuid
+  submissionId String     @map("submission_id") @db.Uuid
+  questionId   String     @map("question_id") @db.Uuid
+  textAnswer   String?    @map("text_answer")
+  optionId     String?    @map("option_id") @db.Uuid
+  isCorrect    Boolean?
+  pointsEarned Decimal    @default(0) @map("points_earned") @db.Decimal(8, 2)
+  feedback     Json?
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question     Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, questionId])
+  @@map("answer_submissions")
+}
+
+model Enrolment {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  courseId  String           @map("course_id") @db.Uuid
+  status    EnrolmentStatus  @default(PENDING)
+  startedAt DateTime?        @map("started_at")
+  completedAt DateTime?      @map("completed_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  lessonProgress LessonProgress[]
+  submissions    Submission[]
+  competencies   StudentCompetency[]
+  masteryRecords MasteryRecord[]
+
+  @@unique([userId, courseId])
+  @@index([courseId, status])
+  @@map("enrolments")
+}
+
+model LessonProgress {
+  id         String              @id @default(uuid()) @db.Uuid
+  enrolmentId String             @map("enrolment_id") @db.Uuid
+  lessonId   String              @map("lesson_id") @db.Uuid
+  status     LessonProgressStatus @default(NOT_STARTED)
+  percent    Int                 @default(0)
+  startedAt  DateTime?           @map("started_at")
+  completedAt DateTime?          @map("completed_at")
+  createdAt  DateTime            @default(now()) @map("created_at")
+  updatedAt  DateTime            @updatedAt @map("updated_at")
+
+  enrolment  Enrolment           @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  lesson     Lesson              @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([enrolmentId, lessonId])
+  @@map("lesson_progress")
+}
+
+model Competency {
+  id          String         @id @default(uuid()) @db.Uuid
+  code        String         @unique
+  type        CompetencyType
+  title       String
+  description String?
+  cefrLevelId String         @map("cefr_level_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  cefrLevel   CefrLevel      @relation(fields: [cefrLevelId], references: [id], onDelete: Restrict)
+  policies    MasteryPolicy[]
+  records     StudentCompetency[]
+  assessments Assessment[]
+
+  @@map("competencies")
+}
+
+model MasteryPolicy {
+  id             String   @id @default(uuid()) @db.Uuid
+  competencyId   String   @unique @map("competency_id") @db.Uuid
+  minimumScore   Decimal  @default(80) @map("minimum_score") @db.Decimal(5, 2)
+  minimumAttempts Int      @default(1) @map("minimum_attempts")
+  evidenceCount  Int      @default(1) @map("evidence_count")
+  validityDays   Int?     @map("validity_days")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  competency     Competency @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+
+  @@map("mastery_policies")
+}
+
+model StudentCompetency {
+  id           String       @id @default(uuid()) @db.Uuid
+  enrolmentId  String       @map("enrolment_id") @db.Uuid
+  competencyId String       @map("competency_id") @db.Uuid
+  status       MasteryStatus @default(DEVELOPING)
+  bestScore    Decimal      @default(0) @map("best_score") @db.Decimal(5, 2)
+  evidenceCount Int         @default(0) @map("evidence_count")
+  lastAssessedAt DateTime?  @map("last_assessed_at")
+  masteredAt   DateTime?    @map("mastered_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  enrolment    Enrolment    @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  competency   Competency   @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+  masteryRecords MasteryRecord[]
+
+  @@unique([enrolmentId, competencyId])
+  @@map("student_competencies")
+}
+
+model MasteryRecord {
+  id                   String             @id @default(uuid()) @db.Uuid
+  enrolmentId          String             @map("enrolment_id") @db.Uuid
+  studentCompetencyId  String             @map("student_competency_id") @db.Uuid
+  submissionId         String?            @map("submission_id") @db.Uuid
+  status               MasteryStatus
+  score                Decimal            @db.Decimal(5, 2)
+  evidenceSummary      Json
+  decidedAt            DateTime           @default(now()) @map("decided_at")
+
+  enrolment            Enrolment          @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  studentCompetency    StudentCompetency   @relation(fields: [studentCompetencyId], references: [id], onDelete: Cascade)
+
+  @@index([enrolmentId, decidedAt])
+  @@map("mastery_records")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  metadata   Json?
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model AiTutorSession {
+  id             String          @id @default(uuid()) @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  cefrLevelCode  CefrCode        @map("cefr_level_code")
+  objective      String
+  status         AiSessionStatus @default(ACTIVE)
+  consentCaptured Boolean        @default(false) @map("consent_captured")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  closedAt       DateTime?       @map("closed_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages       AiConversationMessage[]
+  feedback       AiFeedback[]
+
+  @@index([userId, status, createdAt])
+  @@map("ai_tutor_sessions")
+}
+
+model AiConversationMessage {
+  id        String       @id @default(uuid()) @db.Uuid
+  sessionId String       @map("session_id") @db.Uuid
+  role      AiMessageRole
+  content   String
+  tokenCount Int?        @map("token_count")
+  provider  String?
+  model     String?
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  session   AiTutorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("ai_conversation_messages")
+}
+
+model AiFeedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  type      String
+  content   Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  session   AiTutorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("ai_feedback")
+}
+
+model PlatformSetting {
+  key         String   @id
+  value       Json
+  description String?
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
+
+model Subscription {
+  id                    String             @id @default(uuid()) @db.Uuid
+  userId                String             @map("user_id") @db.Uuid
+  planCode              String             @map("plan_code")
+  status                SubscriptionStatus @default(INACTIVE)
+  currentPeriodStart    DateTime?          @map("current_period_start")
+  currentPeriodEnd      DateTime?          @map("current_period_end")
+  cancelAtPeriodEnd     Boolean            @default(false) @map("cancel_at_period_end")
+  provider              String
+  providerSubscriptionId String?           @map("provider_subscription_id")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  user                  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments              Payment[]
+
+  @@index([userId, status])
+  @@index([provider, providerSubscriptionId])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id                    String        @id @default(uuid()) @db.Uuid
+  userId                String        @map("user_id") @db.Uuid
+  subscriptionId        String?       @map("subscription_id") @db.Uuid
+  amountMinor           Int           @map("amount_minor")
+  currency              String
+  status                PaymentStatus @default(PENDING)
+  provider              String
+  providerPaymentId     String        @map("provider_payment_id")
+  idempotencyKey        String        @unique @map("idempotency_key")
+  metadata              Json?
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription          Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  webhookEvents         PaymentWebhookEvent[]
+
+  @@index([userId, status])
+  @@index([provider, providerPaymentId])
+  @@map("payments")
+}
+
+model PaymentWebhookEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  provider      String
+  externalEventId String @unique @map("external_event_id")
+  eventType     String   @map("event_type")
+  paymentId     String?  @map("payment_id") @db.Uuid
+  payloadHash   String   @map("payload_hash")
+  processedAt   DateTime @default(now()) @map("processed_at")
+
+  payment       Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([provider, eventType])
+  @@map("payment_webhook_events")
+}
+
+model MediaAsset {
+  id             String         @id @default(uuid()) @db.Uuid
+  ownerId        String         @map("owner_id") @db.Uuid
+  name           String
+  contentType    String         @map("content_type")
+  sizeBytes      Int            @map("size_bytes")
+  blobContainer  String         @map("blob_container")
+  blobName       String         @map("blob_name")
+  visibility     MediaVisibility @default(PRIVATE)
+  status         MediaStatus    @default(PENDING)
+  consentCaptured Boolean       @default(false) @map("consent_captured")
+  expiresAt      DateTime?      @map("expires_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  owner          User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([blobContainer, blobName])
+  @@index([ownerId, status])
+  @@map("media_assets")
+}
+
+model Notification {
+  id        String             @id @default(uuid()) @db.Uuid
+  userId    String             @map("user_id") @db.Uuid
+  channel   NotificationChannel
+  status    NotificationStatus @default(PENDING)
+  subject   String?
+  body      String
+  sentAt    DateTime?          @map("sent_at")
+  readAt    DateTime?          @map("read_at")
+  createdAt DateTime           @default(now()) @map("created_at")
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, createdAt])
+  @@map("notifications")
+}
+
+model Certificate {
+  id             String            @id @default(uuid()) @db.Uuid
+  userId         String            @map("user_id") @db.Uuid
+  courseId       String            @map("course_id") @db.Uuid
+  certificateNo  String            @unique @map("certificate_no")
+  status         CertificateStatus @default(ISSUED)
+  issuedAt       DateTime          @default(now()) @map("issued_at")
+  expiresAt      DateTime?         @map("expires_at")
+  verificationHash String          @map("verification_hash")
+  revokedAt      DateTime?         @map("revoked_at")
+
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course         Course            @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, courseId])
+  @@map("certificates")
+}

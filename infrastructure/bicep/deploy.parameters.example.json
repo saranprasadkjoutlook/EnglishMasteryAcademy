@@ -1,0 +1,17 @@
+{
+  "$schema": "https://aka.ms/arm-parameters",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "resourcePrefix": { "value": "mastery" },
+    "postgresAdminPassword": { "value": "SET_IN_KEY_VAULT_OR_CI_SECRET" },
+    "azureAiApiKey": { "value": "" },
+    "azureSpeechKey": { "value": "" },
+    "paymentWebhookSecret": { "value": "" },
+    "identityIssuer": { "value": "" },
+    "identityAudience": { "value": "" },
+    "identityJwksUri": { "value": "" },
+    "azureAiEndpoint": { "value": "" },
+    "azureAiChatDeployment": { "value": "" },
+    "webOrigin": { "value": "" }
+  }
+}
