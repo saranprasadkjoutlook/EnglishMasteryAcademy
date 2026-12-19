@@ -135,6 +135,8 @@ enum CertificateStatus {
 model User {
   id               String         @id @default(uuid()) @db.Uuid
   identitySubject  String         @unique @map("identity_subject")
+  loginName        String?        @unique @map("login_name")
+  passwordHash     String?        @map("password_hash")
   email            String         @unique
   displayName      String         @map("display_name")
   status           AccountStatus  @default(ACTIVE)

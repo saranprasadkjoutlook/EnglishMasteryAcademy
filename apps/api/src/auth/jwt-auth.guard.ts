@@ -36,6 +36,25 @@ export class JwtAuthGuard implements CanActivate {
   }
 
   private async verifyToken(token: string): Promise<JWTPayload> {
+    if (token.startsWith('local.')) {
+      const signedToken = token.slice('local.'.length);
+      const secret = new TextEncoder().encode(
+        this.config.get<string>(
+          'LOCAL_AUTH_SECRET',
+          'development-only-local-auth-secret-change-me',
+        ),
+      );
+      try {
+        const { payload } = await jwtVerify(signedToken, secret, {
+          issuer: 'mastery-academy-local',
+          audience: 'mastery-academy-api',
+        });
+        return payload;
+      } catch {
+        throw new UnauthorizedException('Invalid or expired access token');
+      }
+    }
+
     if (process.env.NODE_ENV !== 'production' && token.startsWith('dev:')) {
       const [, subject, role = 'STUDENT'] = token.split(':');
       if (!subject) {

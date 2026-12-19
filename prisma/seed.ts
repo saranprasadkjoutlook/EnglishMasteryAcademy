@@ -4,12 +4,20 @@ import {
   PrismaClient,
   PublicationStatus,
 } from '@prisma/client';
+import { randomBytes, scryptSync } from 'node:crypto';
 
 const prisma = new PrismaClient();
+
+function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(password, salt, 64).toString('hex');
+  return `scrypt:${salt}:${hash}`;
+}
 
 async function main(): Promise<void> {
   const roleNames = [
     ['STUDENT', 'Standard student learner'],
+    ['TEACHER', 'Teacher and course facilitator'],
     ['ACADEMIC_ADMIN', 'Course and curriculum administrator'],
     ['SUPER_ADMIN', 'Full platform administrator'],
   ] as const;
@@ -41,14 +49,25 @@ async function main(): Promise<void> {
   }
 
   const academicRole = await prisma.role.findUniqueOrThrow({ where: { name: 'ACADEMIC_ADMIN' } });
+  const teacherRole = await prisma.role.findUniqueOrThrow({ where: { name: 'TEACHER' } });
   const superRole = await prisma.role.findUniqueOrThrow({ where: { name: 'SUPER_ADMIN' } });
   const permissionRecords = await prisma.permission.findMany();
 
   const academicPermissions = permissionRecords.filter((permission) =>
     ['students.read', 'students.manage', 'curriculum.manage'].includes(permission.key),
   );
+  const teacherPermissions = permissionRecords.filter((permission) =>
+    ['students.read', 'curriculum.manage'].includes(permission.key),
+  );
   const superPermissions = permissionRecords;
 
+  for (const permission of teacherPermissions) {
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: teacherRole.id, permissionId: permission.id } },
+      update: {},
+      create: { roleId: teacherRole.id, permissionId: permission.id },
+    });
+  }
   for (const permission of academicPermissions) {
     await prisma.rolePermission.upsert({
       where: { roleId_permissionId: { roleId: academicRole.id, permissionId: permission.id } },
@@ -61,6 +80,40 @@ async function main(): Promise<void> {
       where: { roleId_permissionId: { roleId: superRole.id, permissionId: permission.id } },
       update: {},
       create: { roleId: superRole.id, permissionId: permission.id },
+    });
+  }
+
+  const localUsers = [
+    ['saran', 'STUDENT', 'saran@example.local', 'DEMO_STUDENT_PASSWORD'],
+    ['admin', 'SUPER_ADMIN', 'admin@example.local', 'DEMO_ADMIN_PASSWORD'],
+    ['nishitha', 'TEACHER', 'nishitha@example.local', 'DEMO_TEACHER_PASSWORD'],
+  ] as const;
+
+  for (const [loginName, roleName, email, passwordEnvironmentKey] of localUsers) {
+    const password = process.env[passwordEnvironmentKey];
+    if (!password) continue;
+
+    const role = await prisma.role.findUniqueOrThrow({ where: { name: roleName } });
+    const user = await prisma.user.upsert({
+      where: { loginName },
+      update: {
+        passwordHash: hashPassword(password),
+        email,
+        displayName: loginName === 'nishitha' ? 'Nishitha' : loginName === 'admin' ? 'Admin' : 'Saran',
+      },
+      create: {
+        identitySubject: `local:${loginName}`,
+        loginName,
+        passwordHash: hashPassword(password),
+        email,
+        displayName: loginName === 'nishitha' ? 'Nishitha' : loginName === 'admin' ? 'Admin' : 'Saran',
+      },
+    });
+
+    await prisma.userRole.upsert({
+      where: { userId_roleId: { userId: user.id, roleId: role.id } },
+      update: {},
+      create: { userId: user.id, roleId: role.id },
     });
   }
 

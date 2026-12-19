@@ -1,9 +1,45 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [email, setEmail] = useState('');
+  const [loginName, setLoginName] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const navigate = useNavigate();
   const identityUrl = import.meta.env.VITE_ENTRA_EXTERNAL_ID_URL as string | undefined;
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api/v1';
+
+  async function submitLocalLogin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const response = await fetch(`${baseUrl}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ loginName, password }),
+      });
+      if (!response.ok) {
+        throw new Error('Invalid login name or password');
+      }
+      const result = await response.json();
+      localStorage.setItem('mastery_access_token', result.accessToken);
+      localStorage.setItem('mastery_user', JSON.stringify(result.user));
+      if (result.user.roles.includes('SUPER_ADMIN')) {
+        navigate('/admin');
+      } else if (result.user.roles.includes('TEACHER')) {
+        navigate('/teacher');
+      } else {
+        navigate('/student');
+      }
+    } catch (loginError) {
+      setError(loginError instanceof Error ? loginError.message : 'Unable to log in');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <main className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md items-center px-5 py-12">
@@ -14,7 +50,43 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         <p className="mt-3 text-sm leading-6 text-slate-400">
           Secure identity is managed by the configured identity provider.
         </p>
-        {identityUrl ? (
+        {mode === 'login' ? (
+          <form className="mt-7 space-y-5" onSubmit={submitLocalLogin}>
+            <label className="block text-sm font-medium text-slate-300">
+              Login name
+              <input
+                value={loginName}
+                onChange={(event) => setLoginName(event.target.value)}
+                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white"
+                autoComplete="username"
+                required
+              />
+            </label>
+            <label className="block text-sm font-medium text-slate-300">
+              Password
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white"
+                autoComplete="current-password"
+                required
+              />
+            </label>
+            {error && (
+              <p className="rounded-lg border border-red-900/60 bg-red-950/30 p-3 text-sm text-red-200" role="alert">
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-lg bg-amber-400 px-4 py-3 font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {submitting ? 'Signing in...' : 'Log in'}
+            </button>
+          </form>
+        ) : identityUrl ? (
           <a
             href={`${identityUrl}?email_hint=${encodeURIComponent(email)}`}
             className="mt-7 block rounded-lg bg-amber-400 px-4 py-3 text-center font-bold text-slate-950"

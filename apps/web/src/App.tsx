@@ -62,6 +62,18 @@ function App() {
         <Route path="subscription" element={<SubscriptionPage />} />
       </Route>
       <Route path="/dashboard" element={<Navigate to="/student" replace />} />
+      <Route
+        path="/teacher"
+        element={
+          <main className="min-h-screen bg-slate-950 px-5 py-10 text-slate-100 sm:px-8">
+            <div className="mx-auto max-w-5xl">
+              <p className="text-sm font-medium text-slate-400">Teacher workspace</p>
+              <h1 className="mt-2 text-3xl font-semibold text-white">Welcome, Nishitha</h1>
+              <p className="mt-4 text-slate-400">Course facilitation and student progress tools are ready for the next implementation phase.</p>
+            </div>
+          </main>
+        }
+      />
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminDashboard />} />
         <Route path="users" element={<AdminPlaceholder title="User and role management" />} />
