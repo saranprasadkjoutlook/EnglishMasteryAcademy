@@ -44,6 +44,11 @@ and requires explicit GitHub environment approval.
 The secret values must remain in GitHub Secrets or Azure Key Vault. Never put them
 in Bicep parameter files or frontend environment variables.
 
+Add a GitHub Actions repository variable named `VITE_API_BASE_URL` containing the
+public API base URL, for example `https://<api-app>.azurewebsites.net/api/v1`.
+The automatic Static Web Apps workflow injects this value at frontend build time.
+It is a public URL, not a secret.
+
 ## Infrastructure Deployment
 
 Run the manual `Deploy` workflow from GitHub Actions after reviewing the generated

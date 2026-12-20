@@ -9,11 +9,17 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const identityUrl = import.meta.env.VITE_ENTRA_EXTERNAL_ID_URL as string | undefined;
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api/v1';
+  const baseUrl =
+    import.meta.env.VITE_API_BASE_URL ??
+    (import.meta.env.DEV ? 'http://localhost:3000/api/v1' : '');
 
   async function submitLocalLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    if (!baseUrl) {
+      setError('Login service is not configured. Please contact the site administrator.');
+      return;
+    }
     setSubmitting(true);
     try {
       const response = await fetch(`${baseUrl}/auth/login`, {
@@ -35,7 +41,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         navigate('/student');
       }
     } catch (loginError) {
-      setError(loginError instanceof Error ? loginError.message : 'Unable to log in');
+      setError(
+        loginError instanceof TypeError
+          ? 'Could not reach the login service. Check the API URL and CORS configuration.'
+          : loginError instanceof Error
+            ? loginError.message
+            : 'Unable to log in',
+      );
     } finally {
       setSubmitting(false);
     }
