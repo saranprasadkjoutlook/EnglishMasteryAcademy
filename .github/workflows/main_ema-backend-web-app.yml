@@ -62,4 +62,5 @@ jobs:
           app-name: 'ema-backend-web-app'
           slot-name: 'Production'
           package: .
+          startup-command: npm run start:prod --workspace apps/api
           
